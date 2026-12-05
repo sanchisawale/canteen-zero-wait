@@ -1,4 +1,4 @@
-import { Clock, QrCode, RotateCcw, SearchX, ShoppingBag, Sparkles } from 'lucide-react'
+import { Clock, Flame, QrCode, RotateCcw, SearchX, ShoppingBag, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Badge from '../components/common/Badge'
@@ -55,6 +55,10 @@ export default function MenuPage() {
     setSearchParams(nextParams, { replace: true })
   }
 
+  const clearSearch = () => {
+    setQuery('')
+  }
+
   const resetAllFilters = () => {
     setQuery('')
     setVegOnly(false)
@@ -62,7 +66,8 @@ export default function MenuPage() {
     handleSelectCategory('all')
   }
 
-  const normalizedQuery = query.trim().toLowerCase()
+  const trimmedQuery = query.trim()
+  const normalizedQuery = trimmedQuery.toLowerCase()
 
   const itemsMatchingSearchAndToggles = useMemo(() => {
     return MENU_ITEMS.filter((item) => {
@@ -90,11 +95,26 @@ export default function MenuPage() {
     )
   }, [itemsMatchingSearchAndToggles, activeCategory])
 
-  const hasActiveFilters =
-    Boolean(normalizedQuery) ||
-    vegOnly ||
-    underTenOnly ||
-    activeCategory !== 'all'
+  // Dynamically pick 4 real available dishes from menuData.js for empty-search suggestions
+  const suggestedItems = useMemo(() => {
+    const matchingToggles = MENU_ITEMS.filter((item) => {
+      if (vegOnly && !item.isVeg) return false
+      if (underTenOnly && item.prepTime >= 10) return false
+      return true
+    })
+
+    const prioritized = [
+      ...matchingToggles.filter((item) => item.isPopular),
+      ...matchingToggles.filter((item) => !item.isPopular),
+      ...MENU_ITEMS.filter((item) => !matchingToggles.includes(item)),
+    ]
+
+    return prioritized.slice(0, 4)
+  }, [vegOnly, underTenOnly])
+
+  const hasNonSearchFilters =
+    vegOnly || underTenOnly || activeCategory !== 'all'
+  const hasActiveFilters = Boolean(normalizedQuery) || hasNonSearchFilters
 
   return (
     <div className="pb-24">
@@ -197,20 +217,64 @@ export default function MenuPage() {
           )}
         </div>
 
-        {/* Food Grid or Empty State */}
+        {/* Food Grid or Contextual Empty States */}
         {filteredItems.length > 0 ? (
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredItems.map((item) => (
               <FoodCard key={item.id} item={item} />
             ))}
           </div>
+        ) : normalizedQuery ? (
+          <div className="mt-6 space-y-8">
+            <EmptyState
+              icon={SearchX}
+              title={`Sorry, '${trimmedQuery}' isn't available on today's menu.`}
+              description="Try another search or explore the available items."
+              actionLabel="Clear Search"
+              onAction={clearSearch}
+              secondaryActionLabel={
+                hasNonSearchFilters ? 'Reset All Filters' : undefined
+              }
+              onSecondaryAction={
+                hasNonSearchFilters ? resetAllFilters : undefined
+              }
+            />
+
+            {/* Dynamic Suggestions from menuData.js */}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="orange">
+                    <Flame className="h-3 w-3" />
+                    Available Today
+                  </Badge>
+                  <h2 className="text-lg font-extrabold text-espresso-900 sm:text-xl">
+                    Explore popular items you can order now
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="text-xs font-bold text-canteen-700 hover:underline"
+                >
+                  View full menu →
+                </button>
+              </div>
+
+              <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {suggestedItems.map((item) => (
+                  <FoodCard key={item.id} item={item} />
+                ))}
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="mt-6">
             <EmptyState
               icon={SearchX}
-              title="No dishes match your filters"
-              description="Try searching a different dish, ingredient, or tag—or reset your category and quick filters to explore the full menu."
-              actionLabel="Reset All Filters"
+              title="No items match your selected filters."
+              description="Try adjusting Veg Only, Under 10 Minutes, or switch back to All categories."
+              actionLabel="Reset Filters"
               onAction={resetAllFilters}
             />
           </div>

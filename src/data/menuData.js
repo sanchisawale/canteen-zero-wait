@@ -128,6 +128,23 @@ export const MENU_ITEMS = [
       'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=80',
   },
   {
+    id: 'veg-sandwich',
+    name: 'Veg Sandwich',
+    category: 'snacks',
+    price: 60,
+    prepTime: 8,
+    isVeg: true,
+    isPopular: true,
+    rating: 4.7,
+    counter: 'Counter 1 · Express Toast',
+    description:
+      'Freshly prepared sandwich filled with vegetables, cheese and flavorful sauces.',
+    ingredients: ['bread', 'cucumber', 'tomato', 'onion', 'cheese', 'green chutney'],
+    tags: ['sandwich', 'veg', 'cheese', 'quick snack', 'grilled sandwich'],
+    image:
+      'https://images.unsplash.com/photo-1553909489-cd47e0907980?auto=format&fit=crop&w=800&q=80',
+  },
+  {
     id: 'peri-peri-wrap',
     name: 'Peri-Peri Paneer Roll',
     category: 'snacks',
