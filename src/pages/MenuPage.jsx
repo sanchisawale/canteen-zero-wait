@@ -1,0 +1,250 @@
+import { Clock, QrCode, RotateCcw, SearchX, ShoppingBag, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import Badge from '../components/common/Badge'
+import EmptyState from '../components/common/EmptyState'
+import CategoryFilter from '../components/menu/CategoryFilter'
+import FoodCard from '../components/menu/FoodCard'
+import SearchBar from '../components/menu/SearchBar'
+import { useCart } from '../context/useCart'
+import { formatCurrency, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData'
+import { CANTEEN_STATUS } from '../data/pickupSlots'
+
+const VALID_CATEGORY_IDS = new Set(MENU_CATEGORIES.map((cat) => cat.id))
+
+function matchesSearch(item, normalizedQuery) {
+  if (!normalizedQuery) return true
+
+  if (item.name.toLowerCase().includes(normalizedQuery)) return true
+  if (item.description.toLowerCase().includes(normalizedQuery)) return true
+  if (item.ingredients?.some((ing) => ing.toLowerCase().includes(normalizedQuery))) {
+    return true
+  }
+  if (item.tags?.some((tag) => tag.toLowerCase().includes(normalizedQuery))) {
+    return true
+  }
+  return false
+}
+
+export default function MenuPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { totalItems, subtotal, estimatedPrepMinutes, openCart, qrContext } =
+    useCart()
+
+  const [query, setQuery] = useState('')
+  const [vegOnly, setVegOnly] = useState(false)
+  const [underTenOnly, setUnderTenOnly] = useState(false)
+
+  const paramCategory = searchParams.get('category') || 'all'
+  const activeCategory = VALID_CATEGORY_IDS.has(paramCategory)
+    ? paramCategory
+    : 'all'
+
+  const qrZone =
+    searchParams.get('zone') ||
+    (searchParams.get('entry') === 'qr' ? qrContext?.zone : null) ||
+    qrContext?.zone
+
+  const handleSelectCategory = (categoryId) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (categoryId === 'all') {
+      nextParams.delete('category')
+    } else {
+      nextParams.set('category', categoryId)
+    }
+    setSearchParams(nextParams, { replace: true })
+  }
+
+  const resetAllFilters = () => {
+    setQuery('')
+    setVegOnly(false)
+    setUnderTenOnly(false)
+    handleSelectCategory('all')
+  }
+
+  const normalizedQuery = query.trim().toLowerCase()
+
+  const itemsMatchingSearchAndToggles = useMemo(() => {
+    return MENU_ITEMS.filter((item) => {
+      if (vegOnly && !item.isVeg) return false
+      if (underTenOnly && item.prepTime >= 10) return false
+      return matchesSearch(item, normalizedQuery)
+    })
+  }, [vegOnly, underTenOnly, normalizedQuery])
+
+  const categoryCounts = useMemo(() => {
+    const counts = { all: itemsMatchingSearchAndToggles.length }
+    for (const cat of MENU_CATEGORIES) {
+      if (cat.id !== 'all') counts[cat.id] = 0
+    }
+    for (const item of itemsMatchingSearchAndToggles) {
+      counts[item.category] = (counts[item.category] || 0) + 1
+    }
+    return counts
+  }, [itemsMatchingSearchAndToggles])
+
+  const filteredItems = useMemo(() => {
+    if (activeCategory === 'all') return itemsMatchingSearchAndToggles
+    return itemsMatchingSearchAndToggles.filter(
+      (item) => item.category === activeCategory,
+    )
+  }, [itemsMatchingSearchAndToggles, activeCategory])
+
+  const hasActiveFilters =
+    Boolean(normalizedQuery) ||
+    vegOnly ||
+    underTenOnly ||
+    activeCategory !== 'all'
+
+  return (
+    <div className="pb-24">
+      {/* Menu Header Banner */}
+      <section className="border-b border-cream-200 bg-gradient-to-br from-cream-100 via-cream-50 to-canteen-50">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="emerald">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Kitchen Live · {CANTEEN_STATUS.canteenName}
+                </Badge>
+                <Badge variant="orange">
+                  <Clock className="h-3 w-3" />
+                  Avg Wait ~{CANTEEN_STATUS.currentAvgWaitMinutes} mins
+                </Badge>
+              </div>
+
+              <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-espresso-900 sm:text-4xl">
+                Campus Food Menu
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-espresso-700 sm:text-base">
+                Freshly cooked meals, snacks, and chilled drinks. Add dishes to
+                your tray and pick them up queue-free at the Express Counter.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 self-start rounded-2xl border border-cream-200 bg-white px-4 py-2.5 text-xs font-semibold text-espresso-700 shadow-warm-sm md:self-auto">
+              <Sparkles className="h-4 w-4 text-canteen-600" />
+              <span>{MENU_ITEMS.length} fresh dishes available today</span>
+            </div>
+          </div>
+
+          {qrZone && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-950">
+              <div className="flex items-center gap-2.5">
+                <QrCode className="h-4 w-4 shrink-0 text-emerald-700" />
+                <span>
+                  <strong>QR Express Entry:</strong> Browsing menu from{' '}
+                  <span className="font-semibold">{qrZone}</span>
+                </span>
+              </div>
+              <span className="text-xs font-semibold text-emerald-800">
+                Order &amp; skip the counter queue
+              </span>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Search, Toggles & Category Toolbar */}
+      <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <div className="space-y-4 rounded-3xl border border-cream-200 bg-cream-100/60 p-4 shadow-warm-sm sm:p-5">
+          <SearchBar
+            query={query}
+            onQueryChange={setQuery}
+            vegOnly={vegOnly}
+            onToggleVegOnly={() => setVegOnly((prev) => !prev)}
+            underTenOnly={underTenOnly}
+            onToggleUnderTenOnly={() => setUnderTenOnly((prev) => !prev)}
+          />
+
+          <CategoryFilter
+            categories={MENU_CATEGORIES}
+            activeCategory={activeCategory}
+            onSelectCategory={handleSelectCategory}
+            categoryCounts={categoryCounts}
+          />
+        </div>
+
+        {/* Results Meta & Reset Row */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm font-medium text-espresso-700">
+            Showing{' '}
+            <span className="font-extrabold text-espresso-900">
+              {filteredItems.length}
+            </span>{' '}
+            {filteredItems.length === 1 ? 'dish' : 'dishes'}
+            {activeCategory !== 'all' && (
+              <>
+                {' '}
+                in{' '}
+                <span className="font-bold text-canteen-700">
+                  {MENU_CATEGORIES.find((c) => c.id === activeCategory)?.label}
+                </span>
+              </>
+            )}
+          </p>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-cream-300 bg-white px-3 py-1.5 text-xs font-bold text-espresso-700 transition hover:border-canteen-300 hover:bg-canteen-50 hover:text-canteen-800"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset filters
+            </button>
+          )}
+        </div>
+
+        {/* Food Grid or Empty State */}
+        {filteredItems.length > 0 ? (
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredItems.map((item) => (
+              <FoodCard key={item.id} item={item} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6">
+            <EmptyState
+              icon={SearchX}
+              title="No dishes match your filters"
+              description="Try searching a different dish, ingredient, or tag—or reset your category and quick filters to explore the full menu."
+              actionLabel="Reset All Filters"
+              onAction={resetAllFilters}
+            />
+          </div>
+        )}
+      </section>
+
+      {/* Sticky Bottom Tray Summary Bar */}
+      {totalItems > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-30 mx-auto max-w-xl px-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-canteen-300 bg-espresso-900 px-4 py-3 text-white shadow-warm-lg">
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold">
+                {totalItems} {totalItems === 1 ? 'item' : 'items'} ·{' '}
+                <span className="text-canteen-400">
+                  {formatCurrency(subtotal)}
+                </span>
+              </p>
+              <p className="truncate text-xs text-cream-200">
+                Est. prep ~{estimatedPrepMinutes} mins · Ready for Express
+                Pickup
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={openCart}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-canteen-500 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-canteen-600"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              View Tray
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
