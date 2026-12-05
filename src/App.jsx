@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import { CartProvider } from './context/CartContext'
+import CheckoutPage from './pages/CheckoutPage'
 import HomePage from './pages/HomePage'
 import MenuPage from './pages/MenuPage'
 import QrEntryPage from './pages/QrEntryPage'
@@ -15,13 +16,16 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/qr" element={<QrEntryPage />} />
             <Route path="/menu" element={<MenuPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
             <Route
-              path="/checkout"
+              path="/payment"
               element={
                 <StagePlaceholderPage
-                  stageLabel="Upcoming Stage"
-                  title="Pickup Time Selection & Demo Payment"
-                  description="Pickup slot selection, student details, and the clearly labelled DEMO payment step will be built after the Menu stage."
+                  stageLabel="Stage 4 · Coming Next"
+                  title="Demo Payment & Order Confirmation"
+                  description="Your checkout details and pickup slot are validated. The clearly labelled DEMO payment step and order token confirmation will be implemented in Stage 4 upon your approval."
+                  backTo="/checkout"
+                  backLabel="Back to Checkout"
                 />
               }
             />
