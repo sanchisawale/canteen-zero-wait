@@ -1,5 +1,5 @@
 import { Clock, Flame, QrCode, RotateCcw, SearchX, ShoppingBag, Sparkles } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Badge from '../components/common/Badge'
 import EmptyState from '../components/common/EmptyState'
@@ -7,7 +7,8 @@ import CategoryFilter from '../components/menu/CategoryFilter'
 import FoodCard from '../components/menu/FoodCard'
 import SearchBar from '../components/menu/SearchBar'
 import { useCart } from '../context/useCart'
-import { formatCurrency, MENU_CATEGORIES, MENU_ITEMS } from '../data/menuData'
+import { formatCurrency, MENU_CATEGORIES } from '../data/menuData'
+import { fetchMenuItems } from '../services/menuService'
 import { CANTEEN_STATUS } from '../data/pickupSlots'
 
 const VALID_CATEGORY_IDS = new Set(MENU_CATEGORIES.map((cat) => cat.id))
@@ -34,6 +35,40 @@ export default function MenuPage() {
   const [query, setQuery] = useState('')
   const [vegOnly, setVegOnly] = useState(false)
   const [underTenOnly, setUnderTenOnly] = useState(false)
+  
+  const [menuItems, setMenuItems] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [menuError, setMenuError] = useState('')
+
+
+useEffect(() => {
+  let isMounted = true
+
+  const loadMenu = async () => {
+    try {
+      const items = await fetchMenuItems()
+
+      if (isMounted) {
+        setMenuItems(items)
+      }
+    } catch (error) {
+      if (isMounted) {
+        setMenuError(error.message)
+      }
+    } finally {
+      if (isMounted) {
+        setIsLoading(false)
+      }
+    }
+  }
+
+  loadMenu()
+
+  return () => {
+    isMounted = false
+  }
+}, [])
+
 
   const paramCategory = searchParams.get('category') || 'all'
   const activeCategory = VALID_CATEGORY_IDS.has(paramCategory)
@@ -70,12 +105,12 @@ export default function MenuPage() {
   const normalizedQuery = trimmedQuery.toLowerCase()
 
   const itemsMatchingSearchAndToggles = useMemo(() => {
-    return MENU_ITEMS.filter((item) => {
+    return menuItems.filter((item) => {
       if (vegOnly && !item.isVeg) return false
       if (underTenOnly && item.prepTime >= 10) return false
       return matchesSearch(item, normalizedQuery)
     })
-  }, [vegOnly, underTenOnly, normalizedQuery])
+  }, [menuItems, vegOnly, underTenOnly, normalizedQuery])
 
   const categoryCounts = useMemo(() => {
     const counts = { all: itemsMatchingSearchAndToggles.length }
@@ -97,7 +132,7 @@ export default function MenuPage() {
 
   // Dynamically pick 4 real available dishes from menuData.js for empty-search suggestions
   const suggestedItems = useMemo(() => {
-    const matchingToggles = MENU_ITEMS.filter((item) => {
+    const matchingToggles = menuItems.filter((item) => {
       if (vegOnly && !item.isVeg) return false
       if (underTenOnly && item.prepTime >= 10) return false
       return true
@@ -106,11 +141,11 @@ export default function MenuPage() {
     const prioritized = [
       ...matchingToggles.filter((item) => item.isPopular),
       ...matchingToggles.filter((item) => !item.isPopular),
-      ...MENU_ITEMS.filter((item) => !matchingToggles.includes(item)),
+      ...menuItems.filter((item) => !matchingToggles.includes(item)),
     ]
 
     return prioritized.slice(0, 4)
-  }, [vegOnly, underTenOnly])
+  }, [menuItems, vegOnly, underTenOnly])
 
   const hasNonSearchFilters =
     vegOnly || underTenOnly || activeCategory !== 'all'
@@ -145,7 +180,7 @@ export default function MenuPage() {
 
             <div className="flex items-center gap-2 self-start rounded-2xl border border-cream-200 bg-white px-4 py-2.5 text-xs font-semibold text-espresso-700 shadow-warm-sm md:self-auto">
               <Sparkles className="h-4 w-4 text-canteen-600" />
-              <span>{MENU_ITEMS.length} fresh dishes available today</span>
+              <span>{menuItems.length} fresh dishes available today</span>
             </div>
           </div>
 
@@ -218,7 +253,28 @@ export default function MenuPage() {
         </div>
 
         {/* Food Grid or Contextual Empty States */}
-        {filteredItems.length > 0 ? (
+{isLoading ? (
+  <div className="mt-8 py-12 text-center">
+    <p className="text-lg font-bold text-espresso-800">
+      Loading today's menu...
+    </p>
+    <p className="mt-2 text-sm text-espresso-600">
+      Please wait while we fetch the menu.
+    </p>
+  </div>
+) : menuError ? (
+  <div className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
+    <p className="font-bold text-red-800">
+      Unable to load the menu.
+    </p>
+    <p className="mt-2 text-sm text-red-700">
+      {menuError}
+    </p>
+    <p className="mt-2 text-sm text-red-700">
+      Please check that the backend server is running.
+    </p>
+  </div>
+) : filteredItems.length > 0 ? (
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredItems.map((item) => (
               <FoodCard key={item.id} item={item} />
