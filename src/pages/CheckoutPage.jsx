@@ -18,6 +18,7 @@ import EmptyState from '../components/common/EmptyState'
 import { useCart } from '../context/useCart'
 import { formatCurrency } from '../data/menuData'
 import { CANTEEN_STATUS, PICKUP_SLOTS } from '../data/pickupSlots'
+import { createOrder } from '../services/orderService'
 
 const PLATFORM_FEE = 0
 
@@ -77,6 +78,8 @@ export default function CheckoutPage() {
   const [selectedSlotId, setSelectedSlotId] = useState('')
   const [errors, setErrors] = useState({})
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   const charges = PLATFORM_FEE
   const finalTotal = subtotal + charges
@@ -91,40 +94,67 @@ export default function CheckoutPage() {
     })
   }
 
-  const handleSubmit = (event) => {
-    event.preventDefault()
-    setHasAttemptedSubmit(true)
+  
+const handleSubmit = async (event) => {
+  event.preventDefault()
 
-    const validationErrors = validateCheckout({
-      items,
-      studentName,
-      studentId,
-      selectedSlotId,
+  if (isSubmitting) return
+
+  setHasAttemptedSubmit(true)
+  setSubmitError('')
+
+  const validationErrors = validateCheckout({
+    items,
+    studentName,
+    studentId,
+    selectedSlotId,
+  })
+
+  if (Object.keys(validationErrors).length > 0) {
+    setErrors(validationErrors)
+    return
+  }
+
+  setErrors({})
+  setIsSubmitting(true)
+
+  try {
+    const createdOrder = await createOrder({
+      studentName: studentName.trim(),
+      studentId: studentId.trim(),
+      items: items.map((item) => ({
+        id: item.id,
+        quantity: item.quantity,
+      })),
+      pickupSlotId: selectedSlotId,
+      qrZone: qrContext?.zone || null,
     })
 
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors)
-      return
-    }
-
-    setErrors({})
     navigate('/payment', {
       state: {
         checkoutPreview: {
-          studentName: studentName.trim(),
-          studentId: studentId.trim(),
-          pickupSlot: selectedSlot,
-          itemCount: totalItems,
-          subtotal,
-          charges,
-          finalTotal,
-          estimatedPrepMinutes,
-          qrZone: qrContext?.zone || null,
+          studentName: createdOrder.studentName,
+          studentId: createdOrder.studentId,
+          pickupSlot: createdOrder.pickupSlot,
+          itemCount: createdOrder.items.reduce(
+            (total, item) => total + item.quantity,
+            0,
+          ),
+          subtotal: createdOrder.subtotal,
+          charges: createdOrder.charges,
+          finalTotal: createdOrder.totalAmount,
+          orderId: createdOrder._id,
+          paymentStatus: createdOrder.paymentStatus,
+          orderStatus: createdOrder.orderStatus,
         },
       },
     })
+  } catch (error) {
+    setSubmitError(error.message || 'Unable to create your order. Please try again.')
+  } finally {
+    setIsSubmitting(false)
   }
-
+}
   if (items.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
@@ -509,13 +539,22 @@ export default function CheckoutPage() {
               </div>
             </dl>
 
-            <button
-              type="submit"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-canteen-600 px-5 py-3.5 text-sm font-extrabold text-white shadow-warm-sm transition hover:bg-canteen-700 active:scale-[0.99]"
-            >
-              Continue to Payment
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            
+{submitError && (
+  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+    {submitError}
+  </div>
+)}
+
+<button
+  type="submit"
+  disabled={isSubmitting}
+  className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-canteen-600 px-5 py-3.5 text-sm font-extrabold text-white shadow-warm-sm transition hover:bg-canteen-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+>
+  {isSubmitting ? 'Creating your order...' : 'Continue to Payment'}
+  {!isSubmitting && <ArrowRight className="h-4 w-4" />}
+</button>
+
 
             <p className="mt-3 text-center text-xs leading-relaxed text-espresso-500">
               Next step opens the Stage 4 payment placeholder. No payment is
