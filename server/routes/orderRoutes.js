@@ -182,5 +182,128 @@ router.post('/', async (req, res) => {
     });
   }
 });
+// GET - Fetch a single order by ID
+router.get('/:id', async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
 
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found.'
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: order
+    });
+
+  } catch  {
+    res.status(400).json({
+      success: false,
+      message: 'Invalid order ID.'
+    });
+  }
+});
+
+// PATCH - Update order status (Admin/Kitchen only)
+router.patch('/:id/status', async (req, res) => {
+  try {
+    // Verify admin API key
+    const adminKey = req.headers['x-admin-key'];
+
+    if (!process.env.ADMIN_API_KEY || adminKey !== process.env.ADMIN_API_KEY) {
+      return res.status(401).json({
+        success: false,
+        message: 'Unauthorized access.'
+      });
+    }
+
+    const { status } = req.body;
+
+    const allowedTransitions = {
+      confirmed: ['preparing', 'cancelled'],
+      preparing: ['ready', 'cancelled'],
+      ready: ['completed'],
+      completed: [],
+      cancelled: []
+    };
+
+    if (!allowedTransitions[status] && status !== 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order status.'
+      });
+    }
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found.'
+      });
+    }
+
+    // Only paid orders can enter the kitchen workflow
+    if (order.paymentStatus !== 'paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only paid orders can be processed.'
+      });
+    }
+
+    const allowedNext = allowedTransitions[order.orderStatus] || [];
+
+    if (!allowedNext.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot change order from ${order.orderStatus} to ${status}.`
+      });
+    }
+
+    order.orderStatus = status;
+    await order.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Order status updated successfully.',
+      data: order
+    });
+
+  } catch  {
+    res.status(400).json({
+      success: false,
+      message: 'Unable to update order status.'
+    });
+  }
+});
+// GET - Fetch all orders (Admin/Kitchen only)
+router.get('/', async (req, res) => {
+  try {
+    const adminKey = req.headers['x-admin-key'];
+
+    if (!process.env.ADMIN_API_KEY || adminKey !== process.env.ADMIN_API_KEY) {
+      return res.status(401).json({
+        success: false,
+        message: 'Unauthorized access.'
+      });
+    }
+
+    const orders = await Order.find().sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: orders.length,
+      data: orders
+    });
+
+  } catch  {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch orders.'
+    });
+  }
+});
 module.exports = router;
