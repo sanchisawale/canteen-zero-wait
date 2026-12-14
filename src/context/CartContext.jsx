@@ -78,7 +78,7 @@ export function CartProvider({ children }) {
     setItems((prev) => prev.filter((entry) => entry.id !== foodId))
   }
 
-  const clearCart = () => setItems([])
+  const clearCart = useCallback(() => setItems([]), [])
 
   const getItemQuantity = (foodId) =>
     items.find((entry) => entry.id === foodId)?.quantity || 0

@@ -6,6 +6,8 @@ import HomePage from './pages/HomePage'
 import MenuPage from './pages/MenuPage'
 import QrEntryPage from './pages/QrEntryPage'
 import StagePlaceholderPage from './pages/StagePlaceholderPage'
+import PaymentPage from './pages/PaymentPage'
+import ConfirmationPage from './pages/ConfirmationPage'
 
 export default function App() {
   return (
@@ -17,18 +19,8 @@ export default function App() {
             <Route path="/qr" element={<QrEntryPage />} />
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
-            <Route
-              path="/payment"
-              element={
-                <StagePlaceholderPage
-                  stageLabel="Stage 4 · Coming Next"
-                  title="Demo Payment & Order Confirmation"
-                  description="Your checkout details and pickup slot are validated. The clearly labelled DEMO payment step and order token confirmation will be implemented in Stage 4 upon your approval."
-                  backTo="/checkout"
-                  backLabel="Back to Checkout"
-                />
-              }
-            />
+            <Route path="/payment/:orderId" element={<PaymentPage />} />
+<Route path="/confirmation/:orderId" element={<ConfirmationPage />} />
             <Route
               path="/track"
               element={

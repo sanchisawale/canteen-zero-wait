@@ -130,7 +130,7 @@ const handleSubmit = async (event) => {
       qrZone: qrContext?.zone || null,
     })
 
-    navigate('/payment', {
+    navigate(`/payment/${createdOrder._id}`, {
       state: {
         checkoutPreview: {
           studentName: createdOrder.studentName,

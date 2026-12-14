@@ -114,10 +114,39 @@ const orderSchema = new mongoose.Schema(
     token: {
       type: String,
       default: null
+    },
+
+    razorpayOrderId: {
+      type: String,
+      default: null
+    },
+
+    razorpayPaymentId: {
+      type: String,
+      default: null
+    },
+
+    paymentFailureReason: {
+      type: String,
+      default: null
+    },
+
+    paidAt: {
+      type: Date,
+      default: null
     }
   },
   {
     timestamps: true
+  }
+);
+
+// Enforce unique pickup tokens only when a string token is assigned (allows multiple null tokens for pending orders)
+orderSchema.index(
+  { token: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { token: { $type: 'string' } }
   }
 );
 
