@@ -8,6 +8,7 @@ import QrEntryPage from './pages/QrEntryPage'
 import StagePlaceholderPage from './pages/StagePlaceholderPage'
 import PaymentPage from './pages/PaymentPage'
 import ConfirmationPage from './pages/ConfirmationPage'
+import AdminPage from './admin/pages/AdminPage'
 
 export default function App() {
   return (
@@ -20,7 +21,8 @@ export default function App() {
             <Route path="/menu" element={<MenuPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/payment/:orderId" element={<PaymentPage />} />
-<Route path="/confirmation/:orderId" element={<ConfirmationPage />} />
+            <Route path="/confirmation/:orderId" element={<ConfirmationPage />} />
+            <Route path="/admin" element={<AdminPage />} />
             <Route
               path="/track"
               element={
